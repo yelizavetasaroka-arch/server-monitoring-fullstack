@@ -1,0 +1,40 @@
+services:
+  backend:
+    build: ./server-monitoring-api
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - JWT_SECRET=super_secret_key_123
+      - DATABASE_URL=postgresql://neondb_owner:npg_4KqGdF3pUrNm@ep-orange-haze-b14auhz6-pooler.c-5.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+      - CORS_ORIGIN=http://localhost
+      - MONGO_URI=mongodb://mongo:27017/server_monitoring
+    depends_on:
+      mongo:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build: 
+      context: ./my-app
+      args:
+        - VITE_API_URL=/
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy 
+ 
+  mongo:
+    image: mongo:7
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongodata:/data/db
+
+volumes:
+  mongodata:
