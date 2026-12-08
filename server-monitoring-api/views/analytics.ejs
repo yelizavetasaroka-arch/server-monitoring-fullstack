@@ -1,0 +1,111 @@
+<%- include('partials/header') %>
+
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
+  <h1 style="margin: 0;"><%= title %></h1>
+  <a href="/" class="btn btn-secondary">&larr; На главную</a>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+  <div class="form-group" style="margin-bottom: 0; max-width: 320px;">
+    <label for="serverFilter">Сервер:</label>
+    <select id="serverFilter" style="width: 100%; padding: 8px;">
+      <option value="ALL">Все серверы</option>
+    </select>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+  <h2 style="margin-top: 0; font-size: 18px;">Нагрузка CPU, RAM и Диск (%)</h2>
+  <canvas id="loadChart" height="100"></canvas>
+</div>
+
+<div class="card">
+  <h2 style="margin-top: 0; font-size: 18px;">Сетевой трафик (Kbps)</h2>
+  <canvas id="trafficChart" height="90"></canvas>
+</div>
+
+<script id="metrics-data" type="application/json"><%- JSON.stringify(metrics || []) %></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const metricsScriptEl = document.getElementById('metrics-data');
+  const rawMetrics = metricsScriptEl ? JSON.parse(metricsScriptEl.textContent || '[]') : [];
+
+  const sortedMetrics = [...rawMetrics].sort((a, b) => {
+    const tA = new Date(a.timestamp || a.createdAt || 0).getTime();
+    const tB = new Date(b.timestamp || b.createdAt || 0).getTime();
+    return tA - tB || a.id - b.id;
+  });
+
+  const serverFilter = document.getElementById('serverFilter');
+  const uniqueServers = [...new Set(sortedMetrics.map(m => m.serverId).filter(Boolean))];
+  uniqueServers.forEach(srv => {
+    const opt = document.createElement('option');
+    opt.value = srv;
+    opt.textContent = srv;
+    serverFilter.appendChild(opt);
+  });
+
+  const loadCtx = document.getElementById('loadChart').getContext('2d');
+  const trafficCtx = document.getElementById('trafficChart').getContext('2d');
+
+  const loadChart = new Chart(loadCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'CPU (%)', data: [], borderWidth: 2, tension: 0.25 },
+        { label: 'RAM (%)', data: [], borderWidth: 2, tension: 0.25 },
+        { label: 'Диск (%)', data: [], borderWidth: 2, tension: 0.25 }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true, max: 100 }
+      }
+    }
+  });
+
+  const trafficChart = new Chart(trafficCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Трафик (Kbps)', data: [], borderWidth: 2, tension: 0.25 }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+
+  function renderCharts(selectedServer) {
+    const filtered = selectedServer === 'ALL'
+      ? sortedMetrics
+      : sortedMetrics.filter(m => m.serverId === selectedServer);
+
+    const labels = filtered.map(m => {
+      const dt = new Date(m.timestamp || m.createdAt || Date.now());
+      const timeStr = isNaN(dt.getTime()) ? `#${m.id}` : dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return selectedServer === 'ALL' ? `${m.serverId} (${timeStr})` : timeStr;
+    });
+
+    loadChart.data.labels = labels;
+    loadChart.data.datasets[0].data = filtered.map(m => Number(m.cpuUsagePercent) || 0);
+    loadChart.data.datasets[1].data = filtered.map(m => Number(m.ramUsagePercent) || 0);
+    loadChart.data.datasets[2].data = filtered.map(m => Number(m.diskUsagePercent) || 0);
+    loadChart.update();
+
+    trafficChart.data.labels = labels;
+    trafficChart.data.datasets[0].data = filtered.map(m => Number(m.networkTrafficKbps) || 0);
+    trafficChart.update();
+  }
+
+  serverFilter.addEventListener('change', (e) => renderCharts(e.target.value));
+  renderCharts('ALL');
+</script>
+
+<%- include('partials/footer') %>

@@ -19,7 +19,7 @@ services:
       retries: 3
 
   frontend:
-    build: 
+    build:
       context: ./my-app
       args:
         - VITE_API_URL=/
@@ -27,8 +27,8 @@ services:
       - "80:80"
     depends_on:
       backend:
-        condition: service_healthy 
- 
+        condition: service_healthy
+
   mongo:
     image: mongo:7
     ports:
